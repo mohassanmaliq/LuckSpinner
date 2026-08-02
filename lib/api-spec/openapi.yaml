@@ -3,20 +3,28 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Draw Desk API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: draws
+    description: Lucky draw / raffle management
+  - name: entries
+    description: Draw entry management
+  - name: dashboard
+    description: Host dashboard statistics
+  - name: uploads
+    description: File uploads
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +32,322 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /draws:
+    get:
+      operationId: listMyDraws
+      tags: [draws]
+      summary: List draws created by the authenticated host
+      responses:
+        "200":
+          description: List of draws
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Draw"
+    post:
+      operationId: createDraw
+      tags: [draws]
+      summary: Create a new draw
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DrawInput"
+      responses:
+        "201":
+          description: Created draw
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draw"
+
+  /draws/code/{code}:
+    get:
+      operationId: getDrawByCode
+      tags: [draws]
+      summary: Get a draw by its short join code (public)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Draw details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrawPublic"
+        "404":
+          description: Draw not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /draws/{id}:
+    get:
+      operationId: getDraw
+      tags: [draws]
+      summary: Get a draw by ID (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Draw details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draw"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateDraw
+      tags: [draws]
+      summary: Update a draw (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DrawUpdate"
+      responses:
+        "200":
+          description: Updated draw
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draw"
+    delete:
+      operationId: deleteDraw
+      tags: [draws]
+      summary: Delete a draw (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Deleted
+
+  /draws/{id}/open:
+    post:
+      operationId: openDraw
+      tags: [draws]
+      summary: Open a draw to new entries (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Updated draw
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draw"
+
+  /draws/{id}/close:
+    post:
+      operationId: closeDraw
+      tags: [draws]
+      summary: Close a draw to new entries (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Updated draw
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draw"
+
+  /draws/{id}/run:
+    post:
+      operationId: runDraw
+      tags: [draws]
+      summary: Run the draw and pick a winner (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Draw with winner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draw"
+        "400":
+          description: No entries or already completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /draws/{id}/reset:
+    post:
+      operationId: resetDraw
+      tags: [draws]
+      summary: Reset a draw back to open state, clearing winner and entries (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Reset draw
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draw"
+
+  /draws/{id}/entries:
+    get:
+      operationId: listEntries
+      tags: [entries]
+      summary: List entries for a draw (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+    post:
+      operationId: createEntry
+      tags: [entries]
+      summary: Enter a draw using a join code (entrant)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "201":
+          description: Created entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+        "400":
+          description: Already entered, draw closed, etc.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /draws/{id}/entries/{entryId}:
+    delete:
+      operationId: deleteEntry
+      tags: [entries]
+      summary: Remove an entry (host only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Deleted
+
+  /draws/{id}/my-entry:
+    get:
+      operationId: getMyEntry
+      tags: [entries]
+      summary: Get the current user's entry for a draw
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Entry or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyEntryResult"
+
+  /dashboard:
+    get:
+      operationId: getHostDashboard
+      tags: [dashboard]
+      summary: Get host dashboard summary statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /uploads/logo:
+    post:
+      operationId: uploadLogo
+      tags: [uploads]
+      summary: Upload a draw logo image (returns a URL)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoUploadInput"
+      responses:
+        "200":
+          description: Upload result with URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogoUploadResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +358,228 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Draw:
+      type: object
+      properties:
+        id:
+          type: number
+        hostId:
+          type: string
+        hostName:
+          type: string
+        title:
+          type: string
+        prizeName:
+          type: string
+        description:
+          type: ["string", "null"]
+        joinCode:
+          type: string
+        animationStyle:
+          type: string
+          enum: [spinning-wheel, slot-machine, card-shuffle, instant-reveal]
+        status:
+          type: string
+          enum: [open, closed, completed]
+        logoUrl:
+          type: ["string", "null"]
+        accentColor:
+          type: ["string", "null"]
+        deadlineAt:
+          type: ["string", "null"]
+        winnerId:
+          type: ["integer", "null"]
+        winnerName:
+          type: ["string", "null"]
+        winnerEmail:
+          type: ["string", "null"]
+        entryCount:
+          type: number
+        createdAt:
+          type: string
+      required:
+        - id
+        - hostId
+        - hostName
+        - title
+        - prizeName
+        - joinCode
+        - animationStyle
+        - status
+        - entryCount
+        - createdAt
+
+    DrawPublic:
+      type: object
+      properties:
+        id:
+          type: number
+        title:
+          type: string
+        prizeName:
+          type: string
+        description:
+          type: ["string", "null"]
+        joinCode:
+          type: string
+        animationStyle:
+          type: string
+          enum: [spinning-wheel, slot-machine, card-shuffle, instant-reveal]
+        status:
+          type: string
+          enum: [open, closed, completed]
+        logoUrl:
+          type: ["string", "null"]
+        accentColor:
+          type: ["string", "null"]
+        deadlineAt:
+          type: ["string", "null"]
+        winnerId:
+          type: ["integer", "null"]
+        winnerName:
+          type: ["string", "null"]
+        entryCount:
+          type: number
+        hostName:
+          type: string
+      required:
+        - id
+        - title
+        - prizeName
+        - joinCode
+        - animationStyle
+        - status
+        - entryCount
+        - hostName
+
+    DrawInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        prizeName:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        animationStyle:
+          type: string
+          enum: [spinning-wheel, slot-machine, card-shuffle, instant-reveal]
+        logoUrl:
+          type: string
+        accentColor:
+          type: string
+        deadlineAt:
+          type: string
+      required:
+        - title
+        - prizeName
+        - animationStyle
+
+    DrawUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        prizeName:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        animationStyle:
+          type: string
+          enum: [spinning-wheel, slot-machine, card-shuffle, instant-reveal]
+        logoUrl:
+          type: string
+        accentColor:
+          type: string
+        deadlineAt:
+          type: ["string", "null"]
+
+    Entry:
+      type: object
+      properties:
+        id:
+          type: number
+        drawId:
+          type: number
+        userId:
+          type: string
+        userName:
+          type: string
+        userEmail:
+          type: string
+        entryNumber:
+          type: number
+        createdAt:
+          type: string
+      required:
+        - id
+        - drawId
+        - userId
+        - userName
+        - userEmail
+        - entryNumber
+        - createdAt
+
+    MyEntryResult:
+      type: object
+      properties:
+        entry:
+          oneOf:
+            - $ref: "#/components/schemas/Entry"
+            - type: "null"
+      required:
+        - entry
+
+    DashboardStats:
+      type: object
+      properties:
+        totalDraws:
+          type: number
+        totalEntries:
+          type: number
+        completedDraws:
+          type: number
+        activeDraws:
+          type: number
+        recentDraws:
+          type: array
+          items:
+            $ref: "#/components/schemas/Draw"
+      required:
+        - totalDraws
+        - totalEntries
+        - completedDraws
+        - activeDraws
+        - recentDraws
+
+    LogoUploadInput:
+      type: object
+      properties:
+        dataUrl:
+          type: string
+          description: Base64 data URL of the image
+        filename:
+          type: string
+      required:
+        - dataUrl
+        - filename
+
+    LogoUploadResult:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url

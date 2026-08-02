@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Draw Desk"
+description = "A full-stack lucky draw / raffle web app. Hosts create draws with prizes, custom branding, and winner-reveal animations. Entrants join with a short code and submit an entry using their Google account (enforcing one entry per person). Includes a countdown timer for auto-drawing, automated winner email notifications, and a ticket-stub visual design language."
+version = "1.0.0"
+id = "artifacts/draw-desk"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24729
+
+[services.development]
+run = "pnpm --filter @workspace/draw-desk run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/draw-desk", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/draw-desk/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24729"
+BASE_PATH = "/"
